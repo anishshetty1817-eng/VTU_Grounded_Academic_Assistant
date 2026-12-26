@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { VTU_SUBJECTS, VTUSubject } from './data/vtuData';
-import { ChatMessage, ChatSession, PrepMode, QueryMode, VTUScheme } from './types';
+import { AskQuestionOptions, ChatMessage, ChatSession, PrepMode, QueryMode, VTUScheme } from './types';
 import { Sidebar } from './components/Sidebar';
 import { ChatArea } from './components/ChatArea';
-import { AskQuestionOptions, ResourceDrawer, ResourceTab } from './components/ResourceDrawer';
-import { BlueprintModal } from './components/BlueprintModal';
+import { PdfLibraryModal } from './components/PdfLibraryModal';
+import { LoginPage } from './components/LoginPage';
 
 export default function App() {
   const defaultBCS501 = VTU_SUBJECTS.find((s) => s.id === 'bcs501') || VTU_SUBJECTS[0];
@@ -13,7 +13,6 @@ export default function App() {
   const [prepMode, setPrepMode] = useState<PrepMode>('passing');
   const [queryMode, setQueryMode] = useState<QueryMode>('exam');
   const [scheme, setScheme] = useState<VTUScheme>('2022 Scheme');
-  const [customNotes, setCustomNotes] = useState<string>('');
   const [showDashboard, setShowDashboard] = useState<boolean>(true);
 
   // Chat sessions state
@@ -30,7 +29,7 @@ export default function App() {
     return [
       {
         id: initialId,
-        title: 'BCS501 - Textbooks Grounded Q&A',
+        title: 'Workspace Textbooks Q&A',
         subjectId: 'bcs501',
         moduleId: 'all',
         scheme: '2022 Scheme',
@@ -46,17 +45,25 @@ export default function App() {
     sessions[0]?.id || 'session-1'
   );
   const [isLoading, setIsLoading] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // Modals & Panels
-  const [isBlueprintOpen, setIsBlueprintOpen] = useState(false);
-  const [isResourcesOpen, setIsResourcesOpen] = useState(false);
-  const [resourceDefaultTab, setResourceDefaultTab] = useState<ResourceTab>('modules');
+  const [isPdfLibraryOpen, setIsPdfLibraryOpen] = useState(false);
   const [isSidebarOpenMobile, setIsSidebarOpenMobile] = useState(false);
 
   // Persist sessions
   useEffect(() => {
     localStorage.setItem('vtuground_sessions_v5', JSON.stringify(sessions));
   }, [sessions]);
+
+  useEffect(() => {
+    fetch('/api/auth/session')
+      .then((response) => response.json())
+      .then((data) => setIsAuthenticated(Boolean(data.authenticated)))
+      .catch(() => setIsAuthenticated(false))
+      .finally(() => setAuthChecked(true));
+  }, []);
 
   // Current session messages
   const activeSession = sessions.find((s) => s.id === currentSessionId) || sessions[0];
@@ -192,7 +199,6 @@ export default function App() {
           targetMode: prepMode,
           queryMode: effectiveQueryMode,
           doubtCategory: effectiveDoubtCategory,
-          customNotes,
         }),
       });
 
@@ -210,6 +216,7 @@ export default function App() {
         subjectId: currentSubject.id,
         moduleId: effectiveModule,
         queryMode: effectiveQueryMode,
+        citations: data.citations || [],
       };
 
       setSessions((prev) =>
@@ -247,10 +254,26 @@ export default function App() {
     }
   };
 
-  const handleOpenResourcesTab = (tab?: ResourceTab) => {
-    if (tab) setResourceDefaultTab(tab);
-    setIsResourcesOpen(true);
+  const handleLogin = async (username: string, password: string) => {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Sign-in failed.');
+    setIsAuthenticated(true);
   };
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    setIsAuthenticated(false);
+  };
+
+  if (!authChecked) {
+    return <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-600">Checking session...</div>;
+  }
+  if (!isAuthenticated) return <LoginPage onLogin={handleLogin} />;
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-slate-50 font-sans text-slate-900">
@@ -276,8 +299,8 @@ export default function App() {
         }}
         onNewChat={handleNewChat}
         onDeleteSession={handleDeleteSession}
-        onOpenBlueprint={() => setIsBlueprintOpen(true)}
-        onOpenResources={handleOpenResourcesTab}
+        onOpenBlueprint={() => setIsPdfLibraryOpen(true)}
+        onOpenResources={() => setIsPdfLibraryOpen(true)}
         showDashboard={showDashboard || messages.length === 0}
         onShowDashboard={() => setShowDashboard(true)}
         isOpenMobile={isSidebarOpenMobile}
@@ -287,55 +310,19 @@ export default function App() {
       {/* Main Chat & Dashboard Workstation */}
       <ChatArea
         currentSubject={currentSubject}
-        onSelectSubject={(sub) => {
-          setCurrentSubject(sub);
-          setSelectedModule('all');
-        }}
         selectedModule={selectedModule}
-        onSelectModule={setSelectedModule}
-        prepMode={prepMode}
         queryMode={queryMode}
         onSelectQueryMode={setQueryMode}
-        scheme={scheme}
         messages={messages}
-        sessionsCount={sessions.length}
         isLoading={isLoading}
-        showDashboard={showDashboard}
-        onSetShowDashboard={setShowDashboard}
         onSendMessage={handleSendMessage}
         onClearChat={handleClearChat}
-        onOpenResources={handleOpenResourcesTab}
-        onOpenBlueprint={() => setIsBlueprintOpen(true)}
         onToggleSidebarMobile={() => setIsSidebarOpenMobile(true)}
-        customNotes={customNotes}
+        onOpenPdfLibrary={() => setIsPdfLibraryOpen(true)}
+        onLogout={handleLogout}
       />
 
-      {/* Slide-over Resource Library Drawer */}
-      <ResourceDrawer
-        isOpen={isResourcesOpen}
-        onClose={() => setIsResourcesOpen(false)}
-        subject={currentSubject}
-        selectedModule={selectedModule}
-        onSelectModule={setSelectedModule}
-        onAskQuestion={(prompt, options) => {
-          handleSendMessage(prompt, options);
-          setIsResourcesOpen(false);
-        }}
-        customNotes={customNotes}
-        setCustomNotes={setCustomNotes}
-        activeTabDefault={resourceDefaultTab}
-      />
-
-      {/* Blueprint & 100-Mark Choice Mapping Modal */}
-      <BlueprintModal
-        isOpen={isBlueprintOpen}
-        onClose={() => setIsBlueprintOpen(false)}
-        currentSubject={currentSubject}
-        onSelectPrompt={(prompt) => {
-          handleSendMessage(prompt);
-          setIsBlueprintOpen(false);
-        }}
-      />
+      <PdfLibraryModal isOpen={isPdfLibraryOpen} onClose={() => setIsPdfLibraryOpen(false)} />
     </div>
   );
 }

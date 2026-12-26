@@ -496,13 +496,13 @@ export const VTU_SUBJECTS: VTUSubject[] = [
   {
     id: 'bcs503',
     code: 'BCS503',
-    name: 'Database Management Systems',
+    name: 'Computer Networks',
     scheme: '2022 Scheme',
     semester: 5,
     credits: 4,
     cieMarks: 50,
     seeMarks: 100,
-    description: 'Foundational 5th semester database systems course: 3-schema architecture, ER/EER data modeling, Relational Algebra, SQL queries & triggers, Normalization (1NF to BCNF), and Transaction concurrency control (ACID, 2PL).',
+    description: '5th semester computer networks course grounded in the uploaded textbook, including network protocols, data communication, routing, transport, and network management.',
     textbooks: [
       'Ramez Elmasri and Shamkant B. Navathe, "Fundamentals of Database Systems", 7th Edition, Pearson Education.',
       'Abraham Silberschatz, Henry F. Korth, S. Sudarshan, "Database System Concepts", 6th/7th Edition, McGraw-Hill.',

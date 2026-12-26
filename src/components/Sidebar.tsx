@@ -18,7 +18,6 @@ import {
   X
 } from 'lucide-react';
 import { VTU_SUBJECTS, VTUSubject } from '../data/vtuData';
-import { ResourceTab } from './ResourceDrawer';
 import { ChatSession, PrepMode, VTUScheme } from '../types';
 
 interface SidebarProps {
@@ -36,7 +35,7 @@ interface SidebarProps {
   onNewChat: () => void;
   onDeleteSession: (id: string) => void;
   onOpenBlueprint: () => void;
-  onOpenResources: (tab?: ResourceTab) => void;
+  onOpenResources: () => void;
   showDashboard: boolean;
   onShowDashboard: () => void;
   isOpenMobile: boolean;
@@ -117,24 +116,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </span>
           </button>
 
-          <button
-            onClick={() => {
-              onShowDashboard();
-              if (isOpenMobile) onToggleMobile();
-            }}
-            className={`w-full py-2 px-3 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
-              showDashboard
-                ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
-                : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
-            }`}
-          >
-            <LayoutDashboard className={`w-4 h-4 ${showDashboard ? 'text-indigo-600' : 'text-slate-500'}`} />
-            <span>Academic Dashboard</span>
-          </button>
         </div>
 
-        {/* Subject & Module Controls */}
-        <div className="px-3 pb-3 space-y-2.5 border-b border-slate-200">
+        {/* Academic controls removed: all workspace PDFs stay active */}
+        <div className="hidden px-3 pb-3 space-y-2.5 border-b border-slate-200">
           <div>
             <label className="text-[11px] font-semibold text-slate-600 block mb-1">
               Active VTU Subject
@@ -225,70 +210,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Quick VTU Power Tools */}
-        <div className="p-3 border-b border-slate-200 space-y-0.5">
-          <span className="text-[11px] font-semibold text-slate-500 block mb-1 px-1">
-            Study Tools
-          </span>
-          <button
-            onClick={() => onOpenResources('modules')}
-            className="w-full py-1.5 px-2.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-100 text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer text-left"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span className="truncate">5-Module Questions</span>
-          </button>
-          <button
-            onClick={() => onOpenResources('textbooks')}
-            className="w-full py-1.5 px-2.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-100 text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
-          >
-            <span className="flex items-center gap-2 truncate">
-              <FileCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span className="truncate">Textbooks (PDF)</span>
-            </span>
-            {currentSubject.code === 'BCS501' && (
-              <span className="text-[10px] font-mono font-semibold text-emerald-700 shrink-0">5 PDFs</span>
-            )}
-          </button>
-          <button
-            onClick={() => onOpenResources('doubt')}
-            className="w-full py-1.5 px-2.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-100 text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
-          >
-            <span className="flex items-center gap-2 truncate">
-              <HelpCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span className="truncate">Ask a Doubt</span>
-            </span>
-            <span className="text-[10px] font-mono font-semibold text-emerald-700 shrink-0">Ref</span>
-          </button>
-          <button
-            onClick={() => onOpenResources('pyq')}
-            className="w-full py-1.5 px-2.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-100 text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer text-left"
-          >
-            <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span className="truncate">Past Question Papers</span>
-          </button>
-          <button
-            onClick={onOpenBlueprint}
-            className="w-full py-1.5 px-2.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-100 text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer text-left"
-          >
-            <Layers className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span className="truncate">Exam Blueprint</span>
-          </button>
-          <button
-            onClick={() => onOpenResources('notes')}
-            className="w-full py-1.5 px-2.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-100 text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer text-left"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span className="truncate">Notes Helper</span>
-          </button>
-          <button
-            onClick={() => onOpenResources('drill')}
-            className="w-full py-1.5 px-2.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-100 text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer text-left"
-          >
-            <FileQuestion className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span className="truncate">Practice Quiz</span>
-          </button>
         </div>
 
         {/* Sessions / Chat History List */}

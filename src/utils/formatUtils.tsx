@@ -1,6 +1,5 @@
 import React from 'react';
 import { AlertTriangle, Award, BookOpen, Copy, Check } from 'lucide-react';
-import { FlowchartCard } from '../components/FlowchartCard';
 
 interface FormattedContentProps {
   content: string;
@@ -87,11 +86,9 @@ export const FormattedAcademicContent: React.FC<FormattedContentProps> = ({ cont
       const normalizedLang = codeLang.toLowerCase();
       if (normalizedLang === 'mermaid' || normalizedLang === 'flowchart') {
         elements.push(
-          <FlowchartCard
-            key={`flow-${idx}`}
-            code={codeText}
-            title="Interactive Process & Concept Flowchart"
-          />
+          <p key={`flow-${idx}`} className="my-2 border-l-2 border-emerald-600 pl-3 text-xs text-slate-600">
+            Generated diagram hidden. Request the original textbook page to view its figure.
+          </p>
         );
         codeBuffer = [];
         codeLang = '';
@@ -311,11 +308,58 @@ export const FormattedAcademicContent: React.FC<FormattedContentProps> = ({ cont
         </h5>
       );
     } else if (line.startsWith('### ')) {
-      elements.push(
-        <h4 key={`h4-${i}`} className="text-sm font-bold text-indigo-700 mt-4 mb-2">
-          {renderFormattedInline(line.replace('### ', ''))}
-        </h4>
-      );
+      const heading = line.replace('### ', '').trim();
+      if (/reveal[- ]?answers/i.test(heading)) {
+        const revealLines: string[] = [];
+        let endIndex = i + 1;
+        while (endIndex < lines.length && !lines[endIndex].startsWith('#') && lines[endIndex].trim() !== '---') {
+          if (lines[endIndex].trim()) revealLines.push(lines[endIndex]);
+          endIndex++;
+        }
+        elements.push(
+          <details key={`reveal-${i}`} className="my-3 rounded-lg border border-amber-200 bg-amber-50/60">
+            <summary className="cursor-pointer select-none px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+              Reveal Answers
+            </summary>
+            <div className="space-y-1 border-t border-amber-100 px-3.5 py-2.5">
+              {revealLines.map((answerLine, answerIndex) => (
+                <div key={answerIndex} className="text-xs leading-relaxed text-slate-700">
+                  {renderFormattedInline(answerLine)}
+                </div>
+              ))}
+            </div>
+          </details>
+        );
+        i = endIndex - 1;
+      } else if (/self[- ]?check/i.test(heading)) {
+        const selfCheckLines: string[] = [];
+        let endIndex = i + 1;
+        while (endIndex < lines.length && !lines[endIndex].startsWith('#') && lines[endIndex].trim() !== '---') {
+          if (lines[endIndex].trim()) selfCheckLines.push(lines[endIndex]);
+          endIndex++;
+        }
+        elements.push(
+          <details key={`self-check-${i}`} className="my-3 rounded-lg border border-indigo-200 bg-indigo-50/50 open:bg-white">
+            <summary className="cursor-pointer select-none px-3.5 py-2.5 text-xs font-semibold text-indigo-800">
+              Interactive Self-Check
+            </summary>
+            <div className="space-y-1 border-t border-indigo-100 px-3.5 py-2.5">
+              {selfCheckLines.map((checkLine, checkIndex) => (
+                <div key={checkIndex} className="text-xs leading-relaxed text-slate-700">
+                  {renderFormattedInline(checkLine)}
+                </div>
+              ))}
+            </div>
+          </details>
+        );
+        i = endIndex - 1;
+      } else {
+        elements.push(
+          <h4 key={`h4-${i}`} className="text-sm font-bold text-indigo-700 mt-4 mb-2">
+            {renderFormattedInline(heading)}
+          </h4>
+        );
+      }
     } else if (line.startsWith('## ')) {
       elements.push(
         <h3 key={`h3-${i}`} className="text-base font-bold text-slate-900 mt-5 mb-2.5 pb-1.5 border-b border-slate-200">

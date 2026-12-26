@@ -3,6 +3,19 @@ export type PrepMode = 'passing' | 'distinction';
 export type QueryMode = 'exam' | 'doubt';
 export type DoubtCategory = 'concept' | 'numerical' | 'diagram' | 'comparison';
 
+export interface AskQuestionOptions {
+  queryMode?: QueryMode;
+  doubtCategory?: DoubtCategory;
+  moduleOverride?: number | 'all';
+}
+
+export interface PdfCitation {
+  filename: string;
+  page: number;
+  documentId?: string;
+  imageUrl?: string;
+}
+
 export interface ChatMessage {
   id: string;
   sender: 'user' | 'assistant';
@@ -14,6 +27,7 @@ export interface ChatMessage {
   doubtCategory?: DoubtCategory;
   rubricExtracted?: string;
   examinerTrap?: string;
+  citations?: PdfCitation[];
 }
 
 export interface ChatSession {
