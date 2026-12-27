@@ -9,6 +9,14 @@ export interface AskQuestionOptions {
   moduleOverride?: number | 'all';
 }
 
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+  citation?: PdfCitation;
+}
+
 export interface PdfCitation {
   filename: string;
   page: number;
@@ -28,6 +36,7 @@ export interface ChatMessage {
   rubricExtracted?: string;
   examinerTrap?: string;
   citations?: PdfCitation[];
+  quiz?: QuizQuestion[];
 }
 
 export interface ChatSession {

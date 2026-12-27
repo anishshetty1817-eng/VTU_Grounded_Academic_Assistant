@@ -55,6 +55,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 }) => {
   const [inputText, setInputText] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [quizSelections, setQuizSelections] = useState<Record<string, Record<number, number>>>({});
+  const [quizCount, setQuizCount] = useState(5);
+  const [showQuizSetup, setShowQuizSetup] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -141,14 +144,41 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => onSendMessage('Generate a short textbook quiz of 5 MCQs from the uploaded material. Mix easy and medium questions, include four choices for each MCQ, mark exactly one correct choice, and cite the source page for every answer. Put all answers in a final Reveal Answers section. Do not include unsupported facts or distractors.')}
+            onClick={() => setShowQuizSetup((visible) => !visible)}
             disabled={isLoading}
             className="py-1.5 px-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 hover:bg-amber-100 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
-            title="Generate textbook quiz"
+            title="Configure textbook quiz"
           >
             <ClipboardCheck className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Generate Quiz</span>
           </button>
+          {showQuizSetup && (
+            <div className="absolute right-20 top-12 z-20 w-72 rounded-lg border border-amber-200 bg-white p-3 shadow-lg">
+              <label className="block text-xs font-semibold text-slate-700">
+                Questions
+                <select
+                  value={quizCount}
+                  onChange={(event) => setQuizCount(Number(event.target.value))}
+                  className="mt-1.5 h-9 w-full rounded-md border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-amber-400"
+                >
+                  {[5, 10, 15, 20].map((count) => <option key={count} value={count}>{count} questions</option>)}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => {
+                  const previousUserQuestion = [...messages].reverse().find((message) => message.sender === 'user')?.text || 'the previous conversation topic';
+                  onSendMessage(`Generate ${quizCount} MCQs about the following conversation topic: ${previousUserQuestion}. Include four choices for each question, exactly one correct choice, source page markers, and a Reveal Answers section.`);
+                  setShowQuizSetup(false);
+                }}
+                className="mt-3 h-9 w-full rounded-md bg-amber-600 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                Generate {quizCount}-Question Quiz
+              </button>
+            </div>
+          )}
+
           <button type="button" onClick={onLogout} className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-rose-700" title="Sign out" aria-label="Sign out">
             <LogOut className="h-4 w-4" />
           </button>
@@ -239,6 +269,56 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                         </div>
 
                         <FormattedAcademicContent content={msg.text} />
+                        {!!msg.quiz?.length && (
+                          <div className="space-y-3 border-t border-slate-100 pt-3">
+                            {msg.quiz.map((quizQuestion, questionIndex) => {
+                              const selected = quizSelections[msg.id]?.[questionIndex];
+                              const answered = selected !== undefined;
+                              return (
+                                <div key={`${msg.id}-quiz-${questionIndex}`} className="rounded-lg border border-slate-200 p-3">
+                                  <p className="mb-2 text-xs font-semibold text-slate-900">{questionIndex + 1}. {quizQuestion.question}</p>
+                                  <div className="grid gap-2 sm:grid-cols-2">
+                                    {quizQuestion.options.map((option, optionIndex) => {
+                                      const isCorrect = optionIndex === quizQuestion.correctIndex;
+                                      const isSelected = selected === optionIndex;
+                                      const optionClass = answered
+                                        ? isCorrect
+                                          ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                                          : isSelected
+                                            ? 'border-rose-300 bg-rose-50 text-rose-900'
+                                            : 'border-slate-200 bg-white text-slate-600'
+                                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50';
+                                      return (
+                                        <button
+                                          key={optionIndex}
+                                          type="button"
+                                          disabled={answered}
+                                          onClick={() => setQuizSelections((current) => ({
+                                            ...current,
+                                            [msg.id]: { ...(current[msg.id] || {}), [questionIndex]: optionIndex },
+                                          }))}
+                                          className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${optionClass}`}
+                                        >
+                                          <span className="mr-1.5 font-bold">{String.fromCharCode(65 + optionIndex)}.</span>{option}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                  {answered && (
+                                    <p className={`mt-2 text-[11px] font-semibold ${selected === quizQuestion.correctIndex ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                      {selected === quizQuestion.correctIndex ? 'Correct' : `Correct answer: ${String.fromCharCode(65 + quizQuestion.correctIndex)}. ${quizQuestion.options[quizQuestion.correctIndex]}`}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                            {msg.quiz.length > 0 && Object.keys(quizSelections[msg.id] || {}).length === msg.quiz.length && (
+                              <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-3 text-sm font-bold text-indigo-900">
+                                Score: {msg.quiz.reduce((score, question, index) => score + (quizSelections[msg.id]?.[index] === question.correctIndex ? 1 : 0), 0)} / {msg.quiz.length}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         {isOriginalFigureRequest && !!msg.citations?.length && (
                           <div className="space-y-2 border-t border-slate-100 pt-3">
                             <p className="text-[11px] font-semibold text-slate-700">Original textbook pages</p>

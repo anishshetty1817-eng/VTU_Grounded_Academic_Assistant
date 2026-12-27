@@ -217,6 +217,7 @@ export default function App() {
         moduleId: effectiveModule,
         queryMode: effectiveQueryMode,
         citations: data.citations || [],
+        quiz: data.quiz || undefined,
       };
 
       setSessions((prev) =>
@@ -265,6 +266,17 @@ export default function App() {
     setIsAuthenticated(true);
   };
 
+  const handleSignup = async (username: string, password: string) => {
+    const response = await fetch('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Account creation failed.');
+    setIsAuthenticated(true);
+  };
+
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
     setIsAuthenticated(false);
@@ -273,7 +285,7 @@ export default function App() {
   if (!authChecked) {
     return <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-600">Checking session...</div>;
   }
-  if (!isAuthenticated) return <LoginPage onLogin={handleLogin} />;
+  if (!isAuthenticated) return <LoginPage onLogin={handleLogin} onSignup={handleSignup} />;
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-slate-50 font-sans text-slate-900">

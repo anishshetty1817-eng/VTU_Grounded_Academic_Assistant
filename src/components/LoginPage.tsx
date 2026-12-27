@@ -3,11 +3,14 @@ import { BookOpen, Eye, EyeOff, Loader2, LockKeyhole, UserRound } from 'lucide-r
 
 interface LoginPageProps {
   onLogin: (username: string, password: string) => Promise<void>;
+  onSignup: (username: string, password: string) => Promise<void>;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onSignup }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -17,7 +20,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
     setBusy(true);
     setError('');
     try {
-      await onLogin(username, password);
+      if (mode === 'signup' && password !== confirmPassword) {
+        throw new Error('Passwords do not match.');
+      }
+      if (mode === 'signup') await onSignup(username, password);
+      else await onLogin(username, password);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Sign-in failed.');
     } finally {
@@ -36,8 +43,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
               <p className="text-xs text-slate-500">Textbook-grounded study workspace</p>
             </div>
           </div>
-          <h1 className="text-xl font-semibold text-slate-950">Sign in</h1>
-          <p className="mt-1 text-sm text-slate-600">Continue to your private study library.</p>
+          <h1 className="text-xl font-semibold text-slate-950">{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
+          <p className="mt-1 text-sm text-slate-600">{mode === 'login' ? 'Continue to your private study library.' : 'Create a local account for this workspace.'}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 px-7 py-6">
@@ -60,11 +67,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
             </span>
           </label>
 
+          {mode === 'signup' && (
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-slate-700">Confirm password</span>
+              <span className="flex items-center gap-2 border border-slate-300 px-3 focus-within:border-emerald-700 focus-within:ring-2 focus-within:ring-emerald-100">
+                <LockKeyhole className="h-4 w-4 shrink-0 text-slate-400" />
+                <input autoComplete="new-password" required type={showPassword ? 'text' : 'password'} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="h-11 w-full bg-transparent text-sm text-slate-950 outline-none placeholder:text-slate-400" placeholder="Repeat your password" />
+              </span>
+            </label>
+          )}
+
           {error && <p role="alert" className="border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{error}</p>}
 
-          <button type="submit" disabled={busy || !username || !password} className="flex h-11 w-full items-center justify-center gap-2 bg-emerald-700 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-55">
+          <button type="submit" disabled={busy || !username || !password || (mode === 'signup' && password !== confirmPassword)} className="flex h-11 w-full items-center justify-center gap-2 bg-emerald-700 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-55">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            {busy ? 'Signing in...' : 'Sign in'}
+            {busy ? (mode === 'signup' ? 'Creating account...' : 'Signing in...') : (mode === 'signup' ? 'Create account' : 'Sign in')}
+          </button>
+
+          <button type="button" onClick={() => { setMode((current) => current === 'login' ? 'signup' : 'login'); setError(''); }} className="w-full text-center text-xs font-semibold text-emerald-800 hover:text-emerald-950">
+            {mode === 'login' ? 'New here? Create an account' : 'Already registered? Sign in'}
           </button>
         </form>
       </section>

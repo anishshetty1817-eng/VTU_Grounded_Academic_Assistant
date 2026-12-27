@@ -2,7 +2,8 @@ import express, { Request, Response } from 'express';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import fs from 'fs';
 
 dotenv.config();
 
@@ -16,7 +17,39 @@ app.use(express.json({ limit: '42mb' }));
 
 const ragServiceUrl = (process.env.RAG_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 const authSessions = new Map<string, number>();
+const authSessionUsernames = new Map<string, string>();
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const USERS_FILE = path.resolve(process.env.USERS_FILE || './rag_data/users.json');
+
+interface LocalUser {
+  username: string;
+  passwordHash: string;
+  salt: string;
+}
+
+function readUsers(): LocalUser[] {
+  try {
+    fs.mkdirSync(path.dirname(USERS_FILE), { recursive: true });
+    if (!fs.existsSync(USERS_FILE)) return [];
+    return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')) as LocalUser[];
+  } catch {
+    return [];
+  }
+}
+
+function saveUsers(users: LocalUser[]) {
+  fs.mkdirSync(path.dirname(USERS_FILE), { recursive: true });
+  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
+}
+
+function hashPassword(password: string, salt: string) {
+  return scryptSync(password, salt, 64).toString('hex');
+}
+
+function verifyPassword(password: string, user: LocalUser) {
+  const hash = hashPassword(password, user.salt);
+  return safeEqual(hash, user.passwordHash);
+}
 
 function safeEqual(left: string, right: string) {
   if (left.length > 256 || right.length > 256) return false;
@@ -34,25 +67,36 @@ function hasSession(req: Request) {
   if (!token || !expiresAt) return false;
   if (expiresAt <= Date.now()) {
     authSessions.delete(token);
+  authSessionUsernames.delete(token);
     return false;
   }
   return true;
 }
 
-app.post('/api/auth/login', (req: Request, res: Response) => {
-  const username = process.env.APP_USERNAME;
-  const password = process.env.APP_PASSWORD;
-  if (!username || !password) {
-    return res.status(503).json({ error: 'Set APP_USERNAME and APP_PASSWORD in .env before signing in.' });
+app.post('/api/auth/signup', (req: Request, res: Response) => {
+  if (process.env.ALLOW_SIGNUP !== 'true') {
+    return res.status(403).json({ error: 'Account signup is disabled.' });
   }
-  const suppliedUsername = typeof req.body?.username === 'string' ? req.body.username : '';
-  const suppliedPassword = typeof req.body?.password === 'string' ? req.body.password : '';
-  if (!safeEqual(suppliedUsername, username) || !safeEqual(suppliedPassword, password)) {
-    return res.status(401).json({ error: 'Incorrect username or password.' });
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) {
+    return res.status(400).json({ error: 'Username must be 3-32 characters using letters, numbers, dots, underscores, or hyphens.' });
   }
+  if (password.length < 8) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+  }
+
+  const users = readUsers();
+  if (users.some((user) => user.username.toLowerCase() === username.toLowerCase())) {
+    return res.status(409).json({ error: 'That username is already registered.' });
+  }
+  const salt = randomBytes(16).toString('hex');
+  users.push({ username, salt, passwordHash: hashPassword(password, salt) });
+  saveUsers(users);
 
   const token = randomBytes(32).toString('hex');
   authSessions.set(token, Date.now() + SESSION_TTL_MS);
+  authSessionUsernames.set(token, username);
   res.cookie('vtustudy_session', token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -63,13 +107,44 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
   return res.json({ authenticated: true, username });
 });
 
-app.get('/api/auth/session', (req: Request, res: Response) =>
-  res.json({ authenticated: hasSession(req), ...(hasSession(req) ? { username: process.env.APP_USERNAME } : {}) })
-);
+app.post('/api/auth/login', (req: Request, res: Response) => {
+  const envUsername = process.env.APP_USERNAME;
+  const envPassword = process.env.APP_PASSWORD;
+  const suppliedUsername = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const suppliedPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+
+  const envMatch = !!envUsername && !!envPassword && safeEqual(suppliedUsername, envUsername) && safeEqual(suppliedPassword, envPassword);
+  const localUser = readUsers().find((user) => user.username.toLowerCase() === suppliedUsername.toLowerCase());
+  const localMatch = !!localUser && verifyPassword(suppliedPassword, localUser);
+  if (!envMatch && !localMatch) {
+    return res.status(401).json({ error: 'Incorrect username or password.' });
+  }
+
+  const token = randomBytes(32).toString('hex');
+  authSessions.set(token, Date.now() + SESSION_TTL_MS);
+  authSessionUsernames.set(token, localUser?.username || envUsername || suppliedUsername);
+  res.cookie('vtustudy_session', token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: SESSION_TTL_MS,
+    path: '/',
+  });
+  return res.json({ authenticated: true, username: localUser?.username || envUsername || suppliedUsername });
+});
+
+app.get('/api/auth/session', (req: Request, res: Response) => {
+  const token = sessionToken(req);
+  const sessionUsername = token ? authSessionUsernames.get(token) : undefined;
+  return res.json({ authenticated: hasSession(req), ...(sessionUsername ? { username: sessionUsername } : {}) });
+});
 
 app.post('/api/auth/logout', (req: Request, res: Response) => {
   const token = sessionToken(req);
-  if (token) authSessions.delete(token);
+  if (token) {
+    authSessions.delete(token);
+    authSessionUsernames.delete(token);
+  }
   res.clearCookie('vtustudy_session', { httpOnly: true, sameSite: 'lax', path: '/' });
   return res.json({ authenticated: false });
 });
